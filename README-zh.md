@@ -126,7 +126,7 @@ return [
 ];
 ```
 
-也可以直接在 `servers.php` 中通过 `McpServer::make(...)` 内联声明并开启 Bearer Token 认证：
+也可以直接在 `servers.php` 中通过 `McpServer::make(...)` 内联声明：
 
 ```php
 <?php
@@ -141,14 +141,14 @@ return [
         McpServer::make('calculator')
             ->title('Calculator', '1.0.0')
             ->tools(CalculatorTool::class)
-            ->bearerToken((string) getenv('MCP_CALCULATOR_TOKEN'))
+            ->allowAnonymous()
             ->allowAllTools(),
     ],
 ];
 ```
 
-上面的本地示例显式允许匿名访问。生产环境应实现自己的 `AuthenticatorInterface` 和
-`AuthorizerInterface`，不要直接允许匿名访问。
+上面的本地示例显式允许匿名访问。生产环境应启用下文的 HS256 短时效 JWT 鉴权，或自行实现
+`AuthenticatorInterface` 与 `AuthorizerInterface`，不要直接允许匿名访问。
 
 ### 4. 检查并启动
 
@@ -184,6 +184,94 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 ```
 
 响应中的 `structuredContent.value` 应为 `13`。
+
+## 鉴权（原生 HS256 短时效 JWT）
+
+生产环境或接入 AI Agent 时，不建议在每次 HTTP 请求中明文传输长期有效的固定静态 Token。SDK 内置了零依赖的 PHP 原生 HS256 JWT 签发与验签能力（`Hs256JwtTokenVerifier`、`Hs256JwtSigner` 与 `php webman mcp:token`）。
+
+### 服务端密钥与客户端令牌的分工
+
+| 变量名 | 存放位置 | 用途 |
+| --- | --- | --- |
+| `MCP_JWT_SECRET` | **服务端** `.env`（至少 32 字节） | 签名与验签密钥，**不出服务端** |
+| `MCP_JWT_ISSUER` | **服务端** `.env`（可选） | 校验签发方 `iss`；留空则跳过 `iss` 校验，填写固定标识（如 `my-app`）时签发命令需带一致的 `--iss` |
+| `MCP_CALCULATOR_TOKEN`（名称可自定义） | **客户端**当前终端环境变量 | 由 `php webman mcp:token` 现场签出的短时效 JWT（`eyJ...`），客户端放入 `Authorization: Bearer ...` 请求头 |
+
+### 1. 服务端启用 HS256 JWT 验签
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace app\mcp;
+
+use Tinywan\Mcp\McpServer;
+use Tinywan\Mcp\Registry\ServerDefinition;
+use Tinywan\Mcp\Security\Hs256JwtTokenVerifier;
+
+final class CalculatorServer
+{
+    public const AUDIENCE = 'mcp:calculator';
+
+    public static function definition(): ServerDefinition
+    {
+        $secret = trim((string) (getenv('MCP_JWT_SECRET') ?: ''));
+        $issuer = trim((string) (getenv('MCP_JWT_ISSUER') ?: ''));
+
+        $server = McpServer::make('calculator', '/mcp/calculator')
+            ->title('Calculator', '1.1.0')
+            ->tools(CalculatorTool::class)
+            ->allowAllTools();
+
+        // Fail-closed：未配置或密钥不足 32 字节时保持默认 DenyAllAuthenticator 拒绝访问
+        if (strlen($secret) >= Hs256JwtTokenVerifier::MIN_SECRET_BYTES) {
+            $server = $server->bearerToken(
+                new Hs256JwtTokenVerifier(
+                    secret: $secret,
+                    audience: self::AUDIENCE,
+                    issuer: $issuer !== '' ? $issuer : null,
+                ),
+            );
+        }
+
+        return $server->build();
+    }
+}
+```
+
+### 2. 生成 `MCP_JWT_SECRET` 并校验配置
+
+在服务端生成 64 位随机十六进制密钥，并写入 `.env`：
+
+```bash
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+```
+
+```dotenv
+MCP_JWT_SECRET=<上面生成的64位随机密钥>
+# 可选：本地测试可留空；若填写固定标识，签发令牌时须传一致的 --iss
+MCP_JWT_ISSUER=
+```
+
+重启 Webman 后执行体检，确认 `Bearer: 1` 已生效：
+
+```bash
+php webman mcp:inspect
+# [OK] MCP configuration is valid. Servers: 1; Tools: 1; Bearer: 1; ...
+```
+
+### 3. 签发短时效 JWT
+
+```bash
+php webman mcp:token \
+  --sub=codex-agent \
+  --aud=mcp:calculator \
+  --ttl=3600 \
+  --scope="calculator:read"
+```
+
+如果 `.env` 配置了非空的 `MCP_JWT_ISSUER`，签发时必须加上完全一致的 `--iss=<MCP_JWT_ISSUER>`，否则验签返回 `401`。不带令牌或携带过期/错误 `aud` 的令牌访问均返回 `401 Unauthorized`。
 
 ## 快捷 API 速查
 
@@ -288,7 +376,7 @@ codex mcp add calculator --url http://127.0.0.1:8787/mcp/calculator
 codex mcp list
 ```
 
-如果 Server 使用 Bearer Token，请将 Token 保存到环境变量中：
+如果 Server 启用了 HS256 JWT Bearer 鉴权，注册时只需填写**客户端环境变量名**（不会将明文密钥或令牌写入 `~/.codex/config.toml`）：
 
 ```bash
 codex mcp add calculator \
@@ -296,13 +384,27 @@ codex mcp add calculator \
   --bearer-token-env-var MCP_CALCULATOR_TOKEN
 ```
 
-修改 MCP 配置后启动新的 Codex 会话，然后输入：
+接着在启动 Codex 的**同一个终端窗口**中签发短时效 JWT 写入该环境变量，再启动 `codex`：
+
+```bash
+# Linux / macOS (bash / zsh)
+export MCP_CALCULATOR_TOKEN="$(php webman mcp:token --sub=codex-agent --aud=mcp:calculator --ttl=3600)"
+codex
+```
+
+```powershell
+# Windows PowerShell（如项目运行在 Docker 容器内，在 php 前加 docker exec ...）
+$env:MCP_CALCULATOR_TOKEN = (php webman mcp:token --sub=codex-agent --aud=mcp:calculator --ttl=3600).Trim()
+codex
+```
+
+进入 Codex 后输入 `/mcp` 确认 `calculator` 状态为 `connected`，然后直接提问：
 
 ```text
 使用 calculate 工具计算 6 加 7。
 ```
 
-Codex 将发现该 MCP Server、调用 `calculate`，并返回 `13`。
+Codex 将发现该 MCP Server、调用 `calculate`，并返回 `13`。当 JWT 超过 `--ttl` 过期或新开终端窗口时，只需重新执行签发赋值命令再启动 `codex` 即可，无需修改 `config.toml` 或轮换服务端 `MCP_JWT_SECRET`。
 
 ### 其他 Agent
 

@@ -122,8 +122,7 @@ return [
 ];
 ```
 
-You can also declare a server inline in `servers.php` using `McpServer::make(...)` with Bearer
-authentication:
+You can also declare a server inline in `servers.php` using `McpServer::make(...)`:
 
 ```php
 <?php
@@ -138,14 +137,15 @@ return [
         McpServer::make('calculator')
             ->title('Calculator', '1.0.0')
             ->tools(CalculatorTool::class)
-            ->bearerToken((string) getenv('MCP_CALCULATOR_TOKEN'))
+            ->allowAnonymous()
             ->allowAllTools(),
     ],
 ];
 ```
 
-Anonymous access is enabled only for this local example. Production Servers should provide explicit
-implementations of `AuthenticatorInterface` and `AuthorizerInterface`.
+Anonymous access is enabled only for this local example. Production Servers should use short-lived
+HS256 JWT Bearer authentication (see below) or custom `AuthenticatorInterface` /
+`AuthorizerInterface` implementations.
 
 ### 4. Verify and run
 
@@ -181,6 +181,97 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 ```
 
 The response contains `structuredContent.value: 13`.
+
+## Authentication (HS256 Short-Lived JWT)
+
+For real deployments and AI Agents, avoid shipping a long-lived static secret in every HTTP request.
+The SDK includes zero-dependency native PHP HS256 JWT signing and verification
+(`Hs256JwtTokenVerifier`, `Hs256JwtSigner`, and `php webman mcp:token`).
+
+### Separation of Secrets and Tokens
+
+| Variable | Where it lives | Purpose |
+| --- | --- | --- |
+| `MCP_JWT_SECRET` | **Server** `.env` (`>= 32` bytes) | Signing and verification key; **never leaves the server** |
+| `MCP_JWT_ISSUER` | **Server** `.env` (optional) | Expected `iss` claim; leave empty to skip `iss` check, or set a service ID (e.g. `my-app`) and pass the same `--iss` when issuing |
+| `MCP_CALCULATOR_TOKEN` (custom name) | **Client** terminal env var | Short-lived JWT (`eyJ...`) issued by `php webman mcp:token` and sent as `Authorization: Bearer ...` |
+
+### 1. Configure the Server
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace app\mcp;
+
+use Tinywan\Mcp\McpServer;
+use Tinywan\Mcp\Registry\ServerDefinition;
+use Tinywan\Mcp\Security\Hs256JwtTokenVerifier;
+
+final class CalculatorServer
+{
+    public const AUDIENCE = 'mcp:calculator';
+
+    public static function definition(): ServerDefinition
+    {
+        $secret = trim((string) (getenv('MCP_JWT_SECRET') ?: ''));
+        $issuer = trim((string) (getenv('MCP_JWT_ISSUER') ?: ''));
+
+        $server = McpServer::make('calculator', '/mcp/calculator')
+            ->title('Calculator', '1.1.0')
+            ->tools(CalculatorTool::class)
+            ->allowAllTools();
+
+        // Fail closed: if MCP_JWT_SECRET is missing or < 32 bytes, default DenyAllAuthenticator applies.
+        if (strlen($secret) >= Hs256JwtTokenVerifier::MIN_SECRET_BYTES) {
+            $server = $server->bearerToken(
+                new Hs256JwtTokenVerifier(
+                    secret: $secret,
+                    audience: self::AUDIENCE,
+                    issuer: $issuer !== '' ? $issuer : null,
+                ),
+            );
+        }
+
+        return $server->build();
+    }
+}
+```
+
+### 2. Generate `MCP_JWT_SECRET` and Verify
+
+Generate a 64-character random hex secret and add it to the server's `.env`:
+
+```bash
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+```
+
+```dotenv
+MCP_JWT_SECRET=<generated-64-char-hex-secret>
+# Optional: leave empty to skip iss check, or set a fixed issuer ID
+MCP_JWT_ISSUER=
+```
+
+Restart Webman and verify that Bearer authentication is active (`Bearer: 1`):
+
+```bash
+php webman mcp:inspect
+# [OK] MCP configuration is valid. Servers: 1; Tools: 1; Bearer: 1; ...
+```
+
+### 3. Issue a Short-Lived JWT
+
+```bash
+php webman mcp:token \
+  --sub=codex-agent \
+  --aud=mcp:calculator \
+  --ttl=3600 \
+  --scope="calculator:read"
+```
+
+If `MCP_JWT_ISSUER` is non-empty, pass the exact same value via `--iss=<MCP_JWT_ISSUER>`, otherwise
+verification returns `401`. Calling `/mcp/calculator` without a valid JWT returns `401 Unauthorized`.
 
 ## Ergonomic API Reference
 
@@ -287,8 +378,8 @@ codex mcp add calculator --url http://127.0.0.1:8787/mcp/calculator
 codex mcp list
 ```
 
-If the Server uses Bearer authentication, store the token in an environment variable and register
-its name instead of putting the token in the command:
+If the Server uses HS256 JWT Bearer authentication, register only the **environment variable name**
+(no plaintext secret or token is written to `~/.codex/config.toml`):
 
 ```bash
 codex mcp add calculator \
@@ -296,13 +387,30 @@ codex mcp add calculator \
   --bearer-token-env-var MCP_CALCULATOR_TOKEN
 ```
 
-Start a new Codex session after changing the MCP configuration, then ask:
+Then issue a short-lived JWT into that environment variable in the **same terminal** before starting
+Codex:
+
+```bash
+# Linux / macOS (bash / zsh)
+export MCP_CALCULATOR_TOKEN="$(php webman mcp:token --sub=codex-agent --aud=mcp:calculator --ttl=3600)"
+codex
+```
+
+```powershell
+# Windows PowerShell
+$env:MCP_CALCULATOR_TOKEN = (php webman mcp:token --sub=codex-agent --aud=mcp:calculator --ttl=3600).Trim()
+codex
+```
+
+Inside Codex, run `/mcp` to verify `calculator` shows `connected`, then ask:
 
 ```text
 Use the calculate Tool to add 6 and 7.
 ```
 
-Codex should discover the Server and call `calculate`, returning `13`.
+Codex should discover the Server and call `calculate`, returning `13`. When the token expires or you
+open a new terminal, simply re-run the `mcp:token` export line and start `codex` again; neither
+`config.toml` nor the server's `MCP_JWT_SECRET` needs to change.
 
 ### Other Agents
 

@@ -2,10 +2,12 @@
 
 ## Credentials
 
-Store only SHA-256 Bearer token digests in application configuration or a secret-backed adapter.
-Map successful verification to a minimal `Principal`; do not place tokens, authorization Headers, or
-unneeded identity claims in Principal attributes. Use a custom `BearerTokenVerifierInterface` for
-JWT/JWKS or remote verification and fail closed when its dependency is unavailable.
+Prefer short-lived HS256 JWT credentials via `Hs256JwtTokenVerifier` and `php webman mcp:token`
+(keeping `MCP_JWT_SECRET` server-side only, at least 32 bytes), or store only SHA-256 static Bearer
+token digests in application configuration. Map successful verification to a minimal `Principal`; do
+not place tokens, authorization Headers, or unneeded identity claims in Principal attributes. Use a
+custom `BearerTokenVerifierInterface` for asymmetric JWT/JWKS or remote verification and fail closed
+when its dependency is unavailable.
 
 ## Governance
 
