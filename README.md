@@ -263,6 +263,20 @@ php start.php start
 
 ### Codex CLI
 
+Enable MCP `2026-07-28` support first if your Codex CLI has it disabled by default:
+
+```bash
+# Enable permanently (recommended), or pass `--enable mcp_2026_07_28` for a single session
+codex features enable mcp_2026_07_28
+```
+
+You can also enable it under `[features]` in `~/.codex/config.toml`:
+
+```toml
+[features]
+mcp_2026_07_28 = true
+```
+
 Register the HTTP endpoint:
 
 ```bash

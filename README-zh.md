@@ -264,6 +264,20 @@ php start.php start
 
 ### Codex CLI
 
+如果当前 Codex CLI 默认未开启 MCP `2026-07-28` 协议支持，先启用该特性开关：
+
+```bash
+# 永久启用（推荐）；单次会话可使用 codex --enable mcp_2026_07_28
+codex features enable mcp_2026_07_28
+```
+
+或在 `~/.codex/config.toml` 的 `[features]` 下添加：
+
+```toml
+[features]
+mcp_2026_07_28 = true
+```
+
 注册 HTTP Endpoint：
 
 ```bash
