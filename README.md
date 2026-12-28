@@ -186,7 +186,9 @@ The response contains `structuredContent.value: 13`.
 
 | Helper | Purpose | Common Methods |
 | --- | --- | --- |
-| `Tinywan\Mcp\McpServer` | Fluent immutable Server builder (deny-all by default) | `make($id, $path?)`, `title($name, $version?, $title?)`, `tools(...)`, `bearerToken($token, $principal?)`, `allowAnonymous()`, `allowAllTools()`, `withSecurity($auth?, $authz?)`, `withOptions($options?, $features?)`, `build()` |
+| `Tinywan\Mcp\McpServer` | Fluent immutable Server builder (deny-all by default) | `make($id, $path?)`, `title($name, $version?, $title?)`, `tools(...)`, `bearerToken($tokenOrVerifier, $principal?)`, `allowAnonymous()`, `allowAllTools()`, `withSecurity($auth?, $authz?)`, `withOptions($options?, $features?)`, `build()` |
+| `Tinywan\Mcp\Security\Hs256JwtTokenVerifier` | Zero-dependency native HS256 JWT Bearer verifier (enforces `alg=HS256`, `>=32B` secret, `exp`, `nbf`, `iat`, `aud`, `iss`) | `new Hs256JwtTokenVerifier($secret, $audience?, $issuer?, $leewaySeconds?)`, `StaticBearerAuthenticator::hs256Jwt(...)` |
+| `Tinywan\Mcp\Security\Hs256JwtSigner` | Zero-dependency native HS256 JWT issuer for short-lived agent tokens | `issue($subject, $ttlSeconds?, $audience?, $claims?)` |
 | `Tinywan\Mcp\Tool\Schema\Schema` | JSON Schema 2020-12 builder (`additionalProperties: false` by default) | `object($additionalProperties?)`, `string(...)`, `number(...)`, `integer(...)`, `boolean(...)`, `array(...)`, `property(...)`, `required(...)`, `toArray()` |
 | `Tinywan\Mcp\Tool\ToolCall` | Typed argument accessors inside `call()` | `has($key)`, `get($key, $default?)`, `string(...)`, `int(...)`, `float(...)`, `bool(...)`, `array(...)` |
 | `Tinywan\Mcp\Tool\ToolResult` | Concise tool result factories | `text($text, $structured?)`, `json($data, $text?)`, `fail($message, $structured?)`, `success(...)`, `error(...)` |
@@ -204,6 +206,7 @@ Run commands from the Webman project root:
 | `php webman make:mcp-tool <name>` | Generate a Tool scaffold |
 | `php webman mcp:list` | List configured Servers and Tools |
 | `php webman mcp:inspect` | Validate configuration and Schemas |
+| `php webman mcp:token` | Issue a short-lived HS256 JWT using a secret from an env var |
 | `php webman mcp:install` | Publish individual missing configuration files |
 
 `mcp:install` never overwrites existing files. It is not available when the command registration

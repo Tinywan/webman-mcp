@@ -207,7 +207,7 @@ it('ships command registration and deny-all empty Server defaults', function ():
     expect($app['enable'])
         ->toBeTrue()
         ->and($commands)
-        ->toHaveCount(5)
+        ->toHaveCount(6)
         ->and($servers)
         ->toBe(['servers' => []])
         ->and(Install::WEBMAN_PLUGIN)

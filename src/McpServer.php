@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use SensitiveParameter;
 use Tinywan\Mcp\Contracts\AuthenticatorInterface;
 use Tinywan\Mcp\Contracts\AuthorizerInterface;
+use Tinywan\Mcp\Contracts\BearerTokenVerifierInterface;
 use Tinywan\Mcp\Contracts\ToolInterface;
 use Tinywan\Mcp\Registry\RegisteredTool;
 use Tinywan\Mcp\Registry\ServerDefinition;
@@ -91,11 +92,18 @@ final readonly class McpServer
         );
     }
 
-    public function bearerToken(#[SensitiveParameter] string $token, ?Principal $principal = null): self
-    {
-        return $this->withSecurity(authenticator: new StaticBearerAuthenticator(StaticBearerTokenVerifier::fromTokens([
-            $token => $principal ?? new Principal('bearer'),
-        ])));
+    public function bearerToken(
+        #[SensitiveParameter]
+        BearerTokenVerifierInterface|string $tokenOrVerifier,
+        ?Principal $principal = null,
+    ): self {
+        $verifier = $tokenOrVerifier instanceof BearerTokenVerifierInterface
+            ? $tokenOrVerifier
+            : StaticBearerTokenVerifier::fromTokens([
+                $tokenOrVerifier => $principal ?? new Principal('bearer'),
+            ]);
+
+        return $this->withSecurity(authenticator: new StaticBearerAuthenticator($verifier));
     }
 
     public function allowAnonymous(): self

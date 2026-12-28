@@ -7,6 +7,7 @@ use Tinywan\Mcp\Command\MakeMcpToolCommand;
 use Tinywan\Mcp\Command\McpInspectCommand;
 use Tinywan\Mcp\Command\McpInstallCommand;
 use Tinywan\Mcp\Command\McpListCommand;
+use Tinywan\Mcp\Command\McpTokenCommand;
 
 return [
     McpInstallCommand::class,
@@ -14,4 +15,5 @@ return [
     MakeMcpToolCommand::class,
     McpListCommand::class,
     McpInspectCommand::class,
+    McpTokenCommand::class,
 ];

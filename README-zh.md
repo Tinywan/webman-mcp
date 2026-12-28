@@ -189,7 +189,9 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 
 | 辅助类 | 用途 | 常用方法 |
 | --- | --- | --- |
-| `Tinywan\Mcp\McpServer` | 不可变流式 Server 构建器（默认拒绝访问） | `make($id, $path?)`、`title($name, $version?, $title?)`、`tools(...)`、`bearerToken($token, $principal?)`、`allowAnonymous()`、`allowAllTools()`、`withSecurity($auth?, $authz?)`、`withOptions($options?, $features?)`、`build()` |
+| `Tinywan\Mcp\McpServer` | 不可变流式 Server 构建器（默认拒绝访问） | `make($id, $path?)`、`title($name, $version?, $title?)`、`tools(...)`、`bearerToken($tokenOrVerifier, $principal?)`、`allowAnonymous()`、`allowAllTools()`、`withSecurity($auth?, $authz?)`、`withOptions($options?, $features?)`、`build()` |
+| `Tinywan\Mcp\Security\Hs256JwtTokenVerifier` | 零依赖 PHP 原生 HS256 JWT 验签器（强校验 `alg=HS256`、`>=32B` 密钥、`exp`/`nbf`/`iat`/`aud`/`iss`） | `new Hs256JwtTokenVerifier($secret, $audience?, $issuer?, $leewaySeconds?)`、`StaticBearerAuthenticator::hs256Jwt(...)` |
+| `Tinywan\Mcp\Security\Hs256JwtSigner` | 零依赖 PHP 原生 HS256 短期 JWT 签发器 | `issue($subject, $ttlSeconds?, $audience?, $claims?)` |
 | `Tinywan\Mcp\Tool\Schema\Schema` | JSON Schema 2020-12 构建器（默认 `additionalProperties: false`） | `object($additionalProperties?)`、`string(...)`、`number(...)`、`integer(...)`、`boolean(...)`、`array(...)`、`property(...)`、`required(...)`、`toArray()` |
 | `Tinywan\Mcp\Tool\ToolCall` | `call()` 中的强类型取参 | `has($key)`、`get($key, $default?)`、`string(...)`、`int(...)`、`float(...)`、`bool(...)`、`array(...)` |
 | `Tinywan\Mcp\Tool\ToolResult` | 快捷返回工厂 | `text($text, $structured?)`、`json($data, $text?)`、`fail($message, $structured?)`、`success(...)`、`error(...)` |
@@ -206,6 +208,7 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 | `php webman make:mcp-tool <name>` | 生成 Tool 文件 |
 | `php webman mcp:list` | 列出已配置的 Server 和 Tool |
 | `php webman mcp:inspect` | 检查配置和 Schema |
+| `php webman mcp:token` | 从环境变量读取密钥签发短时效 HS256 JWT |
 | `php webman mcp:install` | 发布缺失的配置文件 |
 
 `mcp:install` 不会覆盖已有文件。如果命令注册配置本身缺失，该命令将不可用。

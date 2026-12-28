@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tinywan\Mcp\Security;
 
+use Closure;
+use SensitiveParameter;
 use Throwable;
 use Tinywan\Mcp\Contracts\AuthenticatorInterface;
 use Tinywan\Mcp\Contracts\BearerTokenVerifierInterface;
@@ -15,6 +17,20 @@ final readonly class StaticBearerAuthenticator implements AuthenticatorInterface
         private BearerTokenVerifierInterface $verifier,
         private BearerTokenParser $parser = new BearerTokenParser(),
     ) {}
+
+    /**
+     * @param null|Closure(): int $clock
+     */
+    public static function hs256Jwt(
+        #[SensitiveParameter]
+        string $secret,
+        ?string $audience = null,
+        ?string $issuer = null,
+        int $leewaySeconds = 30,
+        ?Closure $clock = null,
+    ): self {
+        return new self(new Hs256JwtTokenVerifier($secret, $audience, $issuer, $leewaySeconds, $clock));
+    }
 
     public function authenticate(HttpRequestContext $request): Principal
     {

@@ -13,6 +13,12 @@ invoke it.
 verifier stores only SHA-256 digests, compares them with `hash_equals`, and never copies credentials
 into a Principal or diagnostic. Custom verifier failures are sanitized and fail closed.
 
+`Hs256JwtTokenVerifier` (paired with `Hs256JwtSigner` and `php webman mcp:token`) provides
+zero-dependency native PHP HS256 short-lived JWT verification behind `StaticBearerAuthenticator`.
+It requires a secret of at least 32 bytes, rejects any algorithm other than `HS256`, verifies
+signatures with `hash_equals`, enforces integer `exp` (plus optional `nbf`, `iat`, `aud`, and `iss`
+checks), and never copies signing secrets or raw tokens into a Principal or diagnostic.
+
 Resource list, template list, exact read, and template read checks are independent. Unknown and
 unauthorized Resource URIs return the same error and do not resolve a handler.
 
