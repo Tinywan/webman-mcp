@@ -119,11 +119,11 @@ it('generates strict Server and Tool scaffolds and refuses overwrite', function 
         expect($toolBytes)
             ->toContain('declare(strict_types=1);')
             ->toContain('implements ToolInterface')
+            ->toContain('Schema::object()->toArray()')
             ->and(file_get_contents($serverPath))
             ->toContain('declare(strict_types=1);')
-            ->toContain(
-                "return new ServerDefinition('operations', '/mcp/operations', new ServerIdentity('Operations Server', '0.1.0'), []);",
-            );
+            ->toContain("McpServer::make('operations', '/mcp/operations')")
+            ->toContain("->title('Operations Server', '1.0.0')");
 
         expect($tool->execute(['name' => 'Weather', '--path' => $root]))
             ->toBe(Command::FAILURE)
@@ -185,11 +185,15 @@ it('inspects valid configuration and returns nonzero diagnostics for invalid con
 
 it('validates configured definitions and builds one callback per Server path', function (): void {
     $registry = RegistryProvider::fromConfig([
-        'servers' => [cli_server('one', path: '/one'), cli_server('two', path: '/two')],
+        'servers' => [
+            cli_server('one', path: '/one'),
+            \Tinywan\Mcp\McpServer::make('two', '/two')->tools(EchoTool::class)->allowAnonymous()->allowAllTools(),
+            \Tinywan\Mcp\Examples\Calculator\CalculatorServer::class,
+        ],
     ]);
     $callbacks = McpBootstrap::routeCallbacks($registry, new Container());
 
-    expect(array_keys($callbacks))->toBe(['/one', '/two']);
+    expect(array_keys($callbacks))->toBe(['/one', '/two', '/mcp/calculator']);
     expect(fn(): ServerRegistry => RegistryProvider::fromConfig(['bad']))
         ->toThrow(RegistryException::class, 'must be a ServerDefinition');
 });

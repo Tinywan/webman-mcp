@@ -17,12 +17,12 @@
     "require": {
         "php": "^8.2",
         "ext-json": "*",
-        "opis/json-schema": "^2.4",
-        "webman/console": "^2.1",
-        "workerman/webman-framework": "^2.1"
+        "opis/json-schema": "^2.6",
+        "webman/console": "^2.3",
+        "workerman/webman-framework": "^2.2.5"
     },
     "require-dev": {
-        "carthage-software/mago": "^1.47",
+        "carthage-software/mago": "^1.45",
         "pestphp/pest": "^3.8"
     },
     "autoload": {
@@ -33,8 +33,7 @@
     "autoload-dev": {
         "psr-4": {
             "Tinywan\\Mcp\\Examples\\": "examples/",
-            "Tinywan\\Mcp\\Tests\\": "tests/",
-            "Tinywan\\Mago\\": ".mago/extension/"
+            "Tinywan\\Mcp\\Tests\\": "tests/"
         }
     },
     "scripts": {

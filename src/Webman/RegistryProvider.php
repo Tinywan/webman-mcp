@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tinywan\Mcp\Webman;
 
+use Tinywan\Mcp\McpServer;
 use Tinywan\Mcp\Registry\RegistryException;
 use Tinywan\Mcp\Registry\ServerDefinition;
 use Tinywan\Mcp\Registry\ServerRegistry;
@@ -35,14 +36,42 @@ final class RegistryProvider
 
         $servers = [];
         foreach (array_keys($configured) as $key) {
-            if (!$configured[$key] instanceof ServerDefinition) {
-                throw new RegistryException("MCP Server configuration entry '{$key}' must be a ServerDefinition.");
-            }
-
-            $servers[] = $configured[$key];
+            $servers[] = self::resolveDefinition($key, $configured[$key]);
         }
 
         return $servers;
+    }
+
+    private static function resolveDefinition(int|string $key, mixed $entry): ServerDefinition
+    {
+        if ($entry instanceof ServerDefinition) {
+            return $entry;
+        }
+
+        if ($entry instanceof McpServer) {
+            return $entry->build();
+        }
+
+        if (is_string($entry) && class_exists($entry) && is_callable([$entry, 'definition'])) {
+            return self::normalizeDefinition($key, $entry::definition());
+        }
+
+        return self::normalizeDefinition($key, $entry);
+    }
+
+    private static function normalizeDefinition(int|string $key, mixed $entry): ServerDefinition
+    {
+        if ($entry instanceof ServerDefinition) {
+            return $entry;
+        }
+
+        if ($entry instanceof McpServer) {
+            return $entry->build();
+        }
+
+        throw new RegistryException(
+            "MCP Server configuration entry '{$key}' must be a ServerDefinition, McpServer, or Server class.",
+        );
     }
 
     private function __construct() {}

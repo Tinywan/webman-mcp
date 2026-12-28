@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tinywan\Mcp\Tool;
 
+use JsonException;
+use Tinywan\Mcp\Tool\Content\TextContent;
 use Tinywan\Mcp\Tool\Content\ToolContentInterface;
 
 final readonly class ToolResult
@@ -32,6 +34,35 @@ final readonly class ToolResult
     public static function error(array $content, mixed $structuredContent = null): self
     {
         return new self($content, $structuredContent, func_num_args() >= 2, true);
+    }
+
+    public static function text(string $text, mixed $structuredContent = null): self
+    {
+        if (func_num_args() >= 2) {
+            return self::success([new TextContent($text)], $structuredContent);
+        }
+
+        return self::success([new TextContent($text)]);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @throws JsonException
+     */
+    public static function json(array $data, ?string $text = null): self
+    {
+        $encoded = $text ?? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        return self::success([new TextContent($encoded)], $data);
+    }
+
+    public static function fail(string $message, mixed $structuredContent = null): self
+    {
+        if (func_num_args() >= 2) {
+            return self::error([new TextContent($message)], $structuredContent);
+        }
+
+        return self::error([new TextContent($message)]);
     }
 
     /**

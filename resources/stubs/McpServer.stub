@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
+use Tinywan\Mcp\McpServer;
 use Tinywan\Mcp\Registry\ServerDefinition;
-use Tinywan\Mcp\Registry\ServerIdentity;
 
 final class {{ class }}
 {
     public static function definition(): ServerDefinition
     {
-        return new ServerDefinition('{{ id }}', '{{ path }}', new ServerIdentity('{{ title }}', '0.1.0'), []);
+        return McpServer::make('{{ id }}', '{{ path }}')
+            ->title('{{ title }}', '1.0.0')
+            ->build();
     }
 }

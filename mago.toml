@@ -1,6 +1,7 @@
 #:schema vendor/carthage-software/mago/schema.json
 
 version = "1.47.1"
+no-version-check = true
 php-version = "8.2.0"
 
 [source]
@@ -15,6 +16,3 @@ threshold = 8
 
 [linter.rules.kan-defect]
 threshold = 2.5
-
-[extension-hosts.tinywan]
-command = ["php", ".mago/tinywan-worker.php"]

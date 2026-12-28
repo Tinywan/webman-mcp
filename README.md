@@ -15,7 +15,7 @@ Bearer credentials, governance controls, and redacted observability.
 
 ## Installation
 
-Run in a Webman 2.1+ project:
+Run in a Webman 2.2.5+ project:
 
 ```bash
 composer require tinywan/webman-mcp
@@ -48,7 +48,7 @@ namespace app\mcp;
 
 use Tinywan\Mcp\Contracts\ToolInterface;
 use Tinywan\Mcp\Runtime\ExecutionContext;
-use Tinywan\Mcp\Tool\Content\TextContent;
+use Tinywan\Mcp\Tool\Schema\Schema;
 use Tinywan\Mcp\Tool\ToolCall;
 use Tinywan\Mcp\Tool\ToolDefinition;
 use Tinywan\Mcp\Tool\ToolResult;
@@ -60,32 +60,20 @@ final class CalculatorTool implements ToolInterface
         return new ToolDefinition(
             'calculate',
             'Add two numbers.',
-            [
-                'type' => 'object',
-                'properties' => [
-                    'left' => ['type' => 'number'],
-                    'right' => ['type' => 'number'],
-                ],
-                'required' => ['left', 'right'],
-                'additionalProperties' => false,
-            ],
-            [
-                'type' => 'object',
-                'properties' => ['value' => ['type' => 'number']],
-                'required' => ['value'],
-                'additionalProperties' => false,
-            ],
+            Schema::object()
+                ->number('left')
+                ->number('right')
+                ->required('left', 'right')
+                ->toArray(),
+            Schema::object()->number('value')->required('value')->toArray(),
         );
     }
 
     public function call(ToolCall $call, ExecutionContext $context): ToolResult
     {
-        $value = (float) $call->arguments['left'] + (float) $call->arguments['right'];
+        $value = ($call->float('left') ?? 0.0) + ($call->float('right') ?? 0.0);
 
-        return ToolResult::success(
-            [new TextContent((string) $value)],
-            ['value' => $value],
-        );
+        return ToolResult::json(['value' => $value], (string) $value);
     }
 }
 ```
@@ -102,26 +90,19 @@ declare(strict_types=1);
 
 namespace app\mcp;
 
-use Tinywan\Mcp\Registry\RegisteredTool;
+use Tinywan\Mcp\McpServer;
 use Tinywan\Mcp\Registry\ServerDefinition;
-use Tinywan\Mcp\Registry\ServerIdentity;
-use Tinywan\Mcp\Security\AllowAllAuthorizer;
-use Tinywan\Mcp\Security\AllowAnonymousAuthenticator;
 
 final class CalculatorServer
 {
     public static function definition(): ServerDefinition
     {
-        $tool = new CalculatorTool();
-
-        return new ServerDefinition(
-            'calculator',
-            '/mcp/calculator',
-            new ServerIdentity('Calculator', '1.0.0'),
-            [new RegisteredTool($tool->definition(), CalculatorTool::class)],
-            new AllowAnonymousAuthenticator(),
-            new AllowAllAuthorizer(),
-        );
+        return McpServer::make('calculator', '/mcp/calculator')
+            ->title('Calculator', '1.0.0')
+            ->tools(CalculatorTool::class)
+            ->allowAnonymous()
+            ->allowAllTools()
+            ->build();
     }
 }
 ```
@@ -137,7 +118,29 @@ declare(strict_types=1);
 use app\mcp\CalculatorServer;
 
 return [
-    'servers' => [CalculatorServer::definition()],
+    'servers' => [CalculatorServer::class],
+];
+```
+
+You can also declare a server inline in `servers.php` using `McpServer::make(...)` with Bearer
+authentication:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use app\mcp\CalculatorTool;
+use Tinywan\Mcp\McpServer;
+
+return [
+    'servers' => [
+        McpServer::make('calculator')
+            ->title('Calculator', '1.0.0')
+            ->tools(CalculatorTool::class)
+            ->bearerToken((string) getenv('MCP_CALCULATOR_TOKEN'))
+            ->allowAllTools(),
+    ],
 ];
 ```
 

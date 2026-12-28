@@ -5,15 +5,15 @@
 适用于 Webman 和 PHP 8.2+ 的无状态 MCP Server SDK。
 
 - MCP 协议：`2026-07-28`
-- 支持方法：`server/discover`、`tools/list`、`tools/call`
-- 传输方式：无状态 HTTP POST
+- 支持方法：`server/discover`、Tools、Resources、Prompts、Completion 与 Subscriptions
+- 传输方式：无状态 HTTP POST（`subscriptions/listen` 支持有界 SSE）
 - 认证与授权：默认拒绝访问
 
 协议详情请参阅官方 [MCP `2026-07-28` 发布说明](https://blog.modelcontextprotocol.io/posts/2026-07-28/)。
 
 ## 安装
 
-在 Webman 2.1+ 项目中执行：
+在 Webman 2.2.5+ 项目中执行：
 
 ```bash
 composer require tinywan/webman-mcp
@@ -52,7 +52,7 @@ namespace app\mcp;
 
 use Tinywan\Mcp\Contracts\ToolInterface;
 use Tinywan\Mcp\Runtime\ExecutionContext;
-use Tinywan\Mcp\Tool\Content\TextContent;
+use Tinywan\Mcp\Tool\Schema\Schema;
 use Tinywan\Mcp\Tool\ToolCall;
 use Tinywan\Mcp\Tool\ToolDefinition;
 use Tinywan\Mcp\Tool\ToolResult;
@@ -64,32 +64,20 @@ final class CalculatorTool implements ToolInterface
         return new ToolDefinition(
             'calculate',
             '计算两个数字之和。',
-            [
-                'type' => 'object',
-                'properties' => [
-                    'left' => ['type' => 'number'],
-                    'right' => ['type' => 'number'],
-                ],
-                'required' => ['left', 'right'],
-                'additionalProperties' => false,
-            ],
-            [
-                'type' => 'object',
-                'properties' => ['value' => ['type' => 'number']],
-                'required' => ['value'],
-                'additionalProperties' => false,
-            ],
+            Schema::object()
+                ->number('left')
+                ->number('right')
+                ->required('left', 'right')
+                ->toArray(),
+            Schema::object()->number('value')->required('value')->toArray(),
         );
     }
 
     public function call(ToolCall $call, ExecutionContext $context): ToolResult
     {
-        $value = (float) $call->arguments['left'] + (float) $call->arguments['right'];
+        $value = ($call->float('left') ?? 0.0) + ($call->float('right') ?? 0.0);
 
-        return ToolResult::success(
-            [new TextContent((string) $value)],
-            ['value' => $value],
-        );
+        return ToolResult::json(['value' => $value], (string) $value);
     }
 }
 ```
@@ -107,26 +95,19 @@ declare(strict_types=1);
 
 namespace app\mcp;
 
-use Tinywan\Mcp\Registry\RegisteredTool;
+use Tinywan\Mcp\McpServer;
 use Tinywan\Mcp\Registry\ServerDefinition;
-use Tinywan\Mcp\Registry\ServerIdentity;
-use Tinywan\Mcp\Security\AllowAllAuthorizer;
-use Tinywan\Mcp\Security\AllowAnonymousAuthenticator;
 
 final class CalculatorServer
 {
     public static function definition(): ServerDefinition
     {
-        $tool = new CalculatorTool();
-
-        return new ServerDefinition(
-            'calculator',
-            '/mcp/calculator',
-            new ServerIdentity('Calculator', '1.0.0'),
-            [new RegisteredTool($tool->definition(), CalculatorTool::class)],
-            new AllowAnonymousAuthenticator(),
-            new AllowAllAuthorizer(),
-        );
+        return McpServer::make('calculator', '/mcp/calculator')
+            ->title('Calculator', '1.0.0')
+            ->tools(CalculatorTool::class)
+            ->allowAnonymous()
+            ->allowAllTools()
+            ->build();
     }
 }
 ```
@@ -141,7 +122,28 @@ declare(strict_types=1);
 use app\mcp\CalculatorServer;
 
 return [
-    'servers' => [CalculatorServer::definition()],
+    'servers' => [CalculatorServer::class],
+];
+```
+
+也可以直接在 `servers.php` 中通过 `McpServer::make(...)` 内联声明并开启 Bearer Token 认证：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use app\mcp\CalculatorTool;
+use Tinywan\Mcp\McpServer;
+
+return [
+    'servers' => [
+        McpServer::make('calculator')
+            ->title('Calculator', '1.0.0')
+            ->tools(CalculatorTool::class)
+            ->bearerToken((string) getenv('MCP_CALCULATOR_TOKEN'))
+            ->allowAllTools(),
+    ],
 ];
 ```
 
