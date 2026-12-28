@@ -6,7 +6,7 @@ namespace Tinywan\Mcp;
 
 final class Version
 {
-    public const SDK = '1.0.0';
+    public const SDK = '1.0.1';
 
     public const PROTOCOL = '2026-07-28';
 

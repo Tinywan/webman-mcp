@@ -30,7 +30,8 @@ final class McpBootstrap
         $transport = self::transport($registry, self::container());
 
         foreach ($registry->servers() as $server) {
-            Route::any($server->path, $transport->handle(...));
+            // Exclude OPTIONS so Webman apps with a global CORS preflight catch-all route do not fail in FastRoute.
+            Route::add(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'], $server->path, $transport->handle(...));
         }
 
         return $registry;
