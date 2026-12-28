@@ -185,6 +185,17 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 
 响应中的 `structuredContent.value` 应为 `13`。
 
+## 快捷 API 速查
+
+| 辅助类 | 用途 | 常用方法 |
+| --- | --- | --- |
+| `Tinywan\Mcp\McpServer` | 不可变流式 Server 构建器（默认拒绝访问） | `make($id, $path?)`、`title($name, $version?, $title?)`、`tools(...)`、`bearerToken($token, $principal?)`、`allowAnonymous()`、`allowAllTools()`、`withSecurity($auth?, $authz?)`、`withOptions($options?, $features?)`、`build()` |
+| `Tinywan\Mcp\Tool\Schema\Schema` | JSON Schema 2020-12 构建器（默认 `additionalProperties: false`） | `object($additionalProperties?)`、`string(...)`、`number(...)`、`integer(...)`、`boolean(...)`、`array(...)`、`property(...)`、`required(...)`、`toArray()` |
+| `Tinywan\Mcp\Tool\ToolCall` | `call()` 中的强类型取参 | `has($key)`、`get($key, $default?)`、`string(...)`、`int(...)`、`float(...)`、`bool(...)`、`array(...)` |
+| `Tinywan\Mcp\Tool\ToolResult` | 快捷返回工厂 | `text($text, $structured?)`、`json($data, $text?)`、`fail($message, $structured?)`、`success(...)`、`error(...)` |
+
+`config/plugin/tinywan/webman-mcp/servers.php` 支持混用 `ServerDefinition`、`McpServer` 构建器以及包含 `public static function definition()` 的 Server 类名。
+
 ## 命令
 
 请在 Webman 项目根目录执行：
@@ -203,10 +214,14 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 
 - [协议兼容性](docs/PROTOCOL_COMPATIBILITY.md)
 - [安全说明](docs/SECURITY.md)
+- [生产部署指南](docs/DEPLOYMENT.md)
 - [架构说明](docs/ARCHITECTURE.md)
+- [贡献与发布检查](docs/CONTRIBUTING.md)
 - [Neuron AI 应用调用案例](docs/NEURON_AI_CLIENT.md)
 - [固定版本的官方 Schema](resources/schema/README.md)
 - [Calculator 示例](examples/Calculator)
+- [Library Resource 示例](examples/Library)
+- [Assistant Prompt 示例](examples/Assistant)
 
 ## 应用如何调用
 
@@ -286,7 +301,7 @@ Codex 将发现该 MCP Server、调用 `calculate`，并返回 `13`。
 不同 Agent 的配置字段可能不同。客户端必须支持 MCP `2026-07-28`，并自动发送每次请求所需的
 `_meta`、`MCP-Protocol-Version`、`Mcp-Method` 以及按条件发送的 `Mcp-Name` 请求头。
 
-本 SDK 不支持 `initialize`、Session、协议降级或旧版 SSE Transport。
+本 SDK 不支持 `initialize`、Session、协议降级、旧版 GET/DELETE SSE 传输或事件重放；`subscriptions/listen` 使用经鉴权的有界 POST 响应并保证至多一次投递。
 
 如果 Agent 运行在 Docker、虚拟机或其他主机中，`127.0.0.1` 指向 Agent 自身环境。请改用
 Agent 能访问的地址，例如 `host.docker.internal`、容器服务名、局域网地址或域名。

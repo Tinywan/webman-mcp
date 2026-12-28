@@ -182,6 +182,18 @@ curl -i http://127.0.0.1:8787/mcp/calculator \
 
 The response contains `structuredContent.value: 13`.
 
+## Ergonomic API Reference
+
+| Helper | Purpose | Common Methods |
+| --- | --- | --- |
+| `Tinywan\Mcp\McpServer` | Fluent immutable Server builder (deny-all by default) | `make($id, $path?)`, `title($name, $version?, $title?)`, `tools(...)`, `bearerToken($token, $principal?)`, `allowAnonymous()`, `allowAllTools()`, `withSecurity($auth?, $authz?)`, `withOptions($options?, $features?)`, `build()` |
+| `Tinywan\Mcp\Tool\Schema\Schema` | JSON Schema 2020-12 builder (`additionalProperties: false` by default) | `object($additionalProperties?)`, `string(...)`, `number(...)`, `integer(...)`, `boolean(...)`, `array(...)`, `property(...)`, `required(...)`, `toArray()` |
+| `Tinywan\Mcp\Tool\ToolCall` | Typed argument accessors inside `call()` | `has($key)`, `get($key, $default?)`, `string(...)`, `int(...)`, `float(...)`, `bool(...)`, `array(...)` |
+| `Tinywan\Mcp\Tool\ToolResult` | Concise tool result factories | `text($text, $structured?)`, `json($data, $text?)`, `fail($message, $structured?)`, `success(...)`, `error(...)` |
+
+`config/plugin/tinywan/webman-mcp/servers.php` accepts `ServerDefinition`, `McpServer` builders, or
+Server class names implementing `public static function definition()`.
+
 ## Commands
 
 Run commands from the Webman project root:
